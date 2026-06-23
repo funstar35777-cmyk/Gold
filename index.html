@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>🪐 星球基地 - 智能金豆紀錄系統 (異常紅色高亮版)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+:root {
+  --primary: #6366f1;
+  --success: #16a34a;
+  --danger: #dc2626;
+  --warning: #d97706;
+  --dark: #1e293b;
+  --light: #f8fafc;
+  --gold: #eab308;
+  --border-radius-md: 8px;
+  --border-radius-lg: 12px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #f1f5f9; max-width: 600px; margin: 0 auto; color: var(--dark); padding: 10px;
+}
+header {
+  background: linear-gradient(135deg, #854d0e, #eab308); color: white;
+  padding: 15px; border-radius: 12px; margin-bottom: 15px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+}
+.tab-bar {
+  display: flex; background: #ffffff; border: 1px solid #e2e8f0; border-radius: var(--border-radius-lg);
+  position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 15px; overflow: hidden;
+}
+.tab-btn {
+  flex: 1; padding: 14px 4px; font-size: 13px; font-weight: bold; color: #64748b;
+  background: none; border: none; cursor: pointer; border-bottom: 3px solid transparent;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.tab-btn.active { color: var(--warning); border-bottom-color: var(--gold); background: #fffdf5; }
+.tab-btn i { font-size: 20px; }
+.page { display: none; flex-direction: column; gap: 15px; }
+.page.active { display: flex; }
+.card { background: white; border: 1px solid #e2e8f0; border-radius: var(--border-radius-lg); padding: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+.card-title { font-size: 1.1rem; font-weight: bold; color: #334155; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; border-left: 4px solid var(--gold); padding-left: 8px; }
+label { display: block; font-size: 0.85rem; margin-bottom: 4px; margin-top: 10px; color: #64748b; font-weight: 600; }
+label:first-of-type { margin-top: 0; }
+input, select, textarea { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: var(--border-radius-md); background: white; color: var(--dark); font-size: 1rem; outline: none; }
+input:focus, select:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.1); }
+.btn { display: inline-block; width: 100%; padding: 12px; border: none; border-radius: var(--border-radius-md); font-size: 1rem; font-weight: bold; cursor: pointer; text-align: center; transition: all 0.2s; }
+.btn-primary { background-color: var(--gold); color: white; }
+.btn-success { background-color: var(--success); color: white; }
+.btn-danger { background-color: var(--danger); color: white; }
+.btn-warning { background-color: var(--warning); color: white; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.stock-badge { background: #fef9c3; border: 1px solid #fef08a; padding: 8px 4px; border-radius: 8px; text-align: center; }
+.stock-val { font-size: 1.1rem; font-weight: bold; color: #a16207; margin-top: 2px; }
+.required-tag { color: var(--danger); font-weight: bold; }
+.log-item { padding: 10px 0; border-bottom: 1px solid #e2e8f0; font-size: 0.9rem; line-height: 1.4; }
+.log-item:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <h1 style="font-size: 1.3rem; margin-bottom: 4px;">🪐 星球基地 智能金豆紀錄系統</h1>
+    <p style="font-size: 0.8rem; opacity: 0.9;">金豆精確雙庫存追蹤 · 盤點異常備註留痕版</p>
+  </header>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('staff')"><i class="ti ti-users"></i>員工操作分頁</button>
+    <button class="tab-btn" onclick="switchTab('boss')"><i class="ti ti-crown"></i>闆娘管理分頁</button>
+  </div>
+
+  <!-- 員工操作分頁 -->
+  <div id="page-staff" class="page active">
+    <!-- 櫃檯庫存看板 -->
+    <div class="card">
+      <div class="card-title"><i class="ti ti-id"></i>當前櫃檯金豆可用存量</div>
+      <div class="grid-2" style="grid-template-columns: repeat(3, 1fr); gap: 6px;" id="staff-stock-board"></div>
+    </div>
+
+    <!-- 登記金豆收支 -->
+    <div class="card">
+      <div class="card-title"><i class="ti ti-arrows-exchange"></i>登記金豆進出明細</div>
+      <div class="form-group">
+        <label>交易類別</label>
+        <select id="t-type" onchange="toggleTypeFields()">
+          <option value="OUT">🎁 金豆支出 (給客人金豆)</option>
+          <option value="IN">🪙 金豆收入 (客人兌換回來/收回)</option>
+        </select>
+      </div>
+
+      <div id="out-category-wrapper">
+        <div class="form-group">
+          <label>支出大項</label>
+          <select id="t-main-cat" onchange="updateSubCategory()">
+            <option value="彈珠">彈珠區</option>
+            <option value="娃娃機">娃娃機區</option>
+            <option value="陀螺">陀螺</option>
+            <option value="玩具店">玩具店</option>
+            <option value="客戶換回">客戶換回</option>
+          </select>
+        </div>
+        <div class="form-group" id="sub-cat-group">
+          <label>支出細項</label>
+          <select id="t-sub-cat"></select>
+        </div>
+      </div>
+
+      <div id="in-cash-wrapper" style="display:none;">
+        <div class="form-group">
+          <label>收入交易實收金額 (元) <span class="required-tag">*</span></label>
+          <input type="number" id="t-cash" placeholder="請輸入實收現金金額">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>金豆規格 <span class="required-tag">*</span></label>
+          <select id="t-spec">
+            <option value="1">1 分</option>
+            <option value="0.5">0.5 分</option>
+            <option value="3">3 分</option>
+            <option value="5">5 分</option>
+            <option value="10">1 錢 (=10分)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>數量 (顆) <span class="required-tag">*</span></label>
+          <input type="number" id="t-qty" placeholder="請輸入數量" min="1">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group"><label>經手員工 <span class="required-tag">*</span></label><input type="text" id="t-staff" placeholder="姓名"></div>
+        <div class="form-group"><label>兌換會員 <span class="required-tag">*</span></label><input type="text" id="t-member" placeholder="名稱或電話"></div>
+      </div>
+
+      <button class="btn btn-primary" style="margin-top: 10px;" onclick="submitTransaction()"><i class="ti ti-check"></i> 確認送出登記</button>
+    </div>
+
+    <!-- 櫃檯庫存確認（優化版） -->
+    <div class="card">
+      <div class="card-title"><i class="ti ti-checkbox"></i> 櫃檯庫存確認</div>
+      <div class="form-group">
+        <label>確認人員 <span class="required-tag">*</span></label>
+        <input type="text" id="end-staff-single" placeholder="填寫當班盤點確認人姓名">
+      </div>
+      <div class="form-group">
+        <label>確認庫存班別</label>
+        <select id="end-shift">
+          <option value="早班上班">早班上班</option>
+          <option value="早班下班">早班下班</option>
+          <option value="晚班上班">晚班上班</option>
+          <option value="晚班下班">晚班下班</option>
+        </select>
+      </div>
+      <!-- 🌟【新增功能】短缺與異常狀況備註欄位 -->
+      <div class="form-group">
+        <label>庫存異常/短缺備註 (若盤點完全正確則免填)</label>
+        <textarea id="end-note" placeholder="例：實點發現少一顆、0.5分短缺2顆…" style="min-height: 50px;"></textarea>
+      </div>
+      <!-- 按鈕文字依指定調整為「庫存確認」 -->
+      <button class="btn btn-success" style="margin-top: 8px;" onclick="submitShiftEnd()"><i class="ti ti-lock"></i> 庫存確認</button>
+    </div>
+
+    <!-- 近一週進出明細 -->
+    <div class="card">
+      <div class="card-title"><i class="ti ti-history"></i> 📜 近一週金豆進出明細流水帳</div>
+      <div id="staff-log-list" style="max-height: 300px; overflow-y: auto; background-color: var(--light); padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0;"></div>
+    </div>
+  </div>
+
+  <!-- 闆娘管理分頁 -->
+  <div id="page-boss" class="page">
+    <div class="card" id="boss-auth-card">
+      <div class="card-title"><i class="ti ti-lock-square"></i>管理者安全驗證</div>
+      <label>請輸入管理密碼</label>
+      <input type="password" id="boss-pass" placeholder="請填寫管理者專屬權限密碼">
+      <button class="btn btn-primary" style="margin-top: 12px;" onclick="unlockBoss()">解鎖管理後台</button>
+    </div>
+
+    <div id="boss-content" style="display: none; flex-direction: column; gap: 15px;">
+      <div class="card" style="background: #fffdf5; border-color: #fef08a;">
+        <div class="card-title" style="color:#854d0e;"><i class="ti ti-dashboard"></i> 闆娘金豆全資產控制中心</div>
+        <div id="boss-stock-board" style="display: flex; flex-direction: column; gap: 10px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><i class="ti ti-edit"></i>強制庫存調整與撥補 (只有闆娘能改)</div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>選擇調整金豆規格</label>
+            <select id="b-spec" onchange="updateBossPricePlaceholder()">
+              <option value="1">1 分</option>
+              <option value="0.5">0.5 分</option>
+              <option value="3">3 分</option>
+              <option value="5">5 分</option>
+              <option value="10">1 錢</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label id="b-price-label">輸入該規格「每 1 顆進價」</label>
+            <input type="number" id="b-price" placeholder="請輸入本規格單顆的成本進價">
+          </div>
+        </div>
+        <hr style="margin: 10px 0; border:0; border-top:1px dashed #cbd5e1;">
+        <div class="grid-2">
+          <div class="form-group">
+            <label>調整【闆娘倉庫】數量 (顆)</label>
+            <input type="number" id="b-boss-qty" placeholder="正數增加，負數減少">
+          </div>
+          <div class="form-group">
+            <label>調整【櫃檯庫存】數量 (顆)</label>
+            <input type="number" id="b-counter-qty" placeholder="正數增加，負數減少">
+          </div>
+        </div>
+        <button class="btn btn-warning" style="margin-top: 10px;" onclick="adjustStockByBoss()"><i class="ti ti-refresh"></i> 執行強制庫存校正</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><i class="ti ti-file-spreadsheet"></i>財務月結財務 CSV 報表導出</div>
+        <button class="btn btn-success" onclick="exportGoldCSV()"><i class="ti ti-download"></i> 導出一整個月金豆進出總明細</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><i class="ti ti-history"></i>本月全期完整異動日誌 (管理專用)</div>
+        <div id="boss-log-list" style="max-height: 250px; overflow-y: auto;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var goldSystem = {
+  prices: { "1": 900, "0.5": 500, "3": 2600, "5": 4300, "10": 8800 }, 
+  stock: {
+    "1":   { boss: 0, counter: 0 },
+    "0.5": { boss: 0, counter: 0 },
+    "3":   { boss: 0, counter: 0 },
+    "5":   { boss: 0, counter: 0 },
+    "10":  { boss: 0, counter: 0 }
+  },
+  logs: []
+};
+
+var SUB_CATS = {
+  "彈珠": ["冒險王", "金豆刮刮樂", "彈珠點數兌換"],
+  "娃娃機": ["集點換", "蘿蔔點換", "海苔台", "兌1-3千刮刮樂"],
+  "陀螺": ["場地租借兌換"],
+  "玩具店": ["現場兌換"],
+  "客戶換回": ["換回核銷"]
+};
+
+if (localStorage.getItem('planet_gold_system_data_v7')) {
+  try { goldSystem = JSON.parse(localStorage.getItem('planet_gold_system_data_v7')); } catch(e){}
+}
+
+function saveToDevice() { localStorage.setItem('planet_gold_system_data_v7', JSON.stringify(goldSystem)); }
+
+function switchTab(t) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.getElementById('page-' + t).classList.add('active');
+  if (t === 'staff') { renderStaffBoard(); }
+  if (t === 'boss') { checkBossState(); }
+}
+
+function toggleTypeFields() {
+  var type = document.getElementById('t-type').value;
+  document.getElementById('out-category-wrapper').style.display = type === 'OUT' ? 'block' : 'none';
+  document.getElementById('in-cash-wrapper').style.display = type === 'IN' ? 'block' : 'none';
+}
+
+function updateSubCategory() {
+  var main = document.getElementById('t-main-cat').value;
+  var subSelect = document.getElementById('t-sub-cat');
+  subSelect.innerHTML = '';
+  if (SUB_CATS[main]) {
+    SUB_CATS[main].forEach(s => {
+      var op = document.createElement('option');
+      op.value = s; op.textContent = s;
+      subSelect.appendChild(op);
+    });
+  }
+}
+
+function updateBossPricePlaceholder() {
+  var spec = document.getElementById('b-spec').value;
+  document.getElementById('b-price-label').textContent = `輸入該規格「每 1 顆進價」（目前：$${goldSystem.prices[spec]}元）`;
+}
+
+function renderStaffBoard() {
+  var board = document.getElementById('staff-stock-board');
+  board.innerHTML = '';
+  var order = ["1", "0.5", "3", "5", "10"];
+  order.forEach(spec => {
+    var label = spec === "10" ? "1 錢 (10分)" : spec + " 分";
+    var div = document.createElement('div');
+    div.className = 'stock-badge';
+    div.innerHTML = `<label style="color:#854d0e; font-weight:bold; font-size:0.8rem;">${label}</label><div class="stock-val">${goldSystem.stock[spec].counter} 顆</div>`;
+    board.appendChild(div);
+  });
+  
+  var staffLogList = document.getElementById('staff-log-list');
+  if (goldSystem.logs.length === 0) {
+    staffLogList.innerHTML = '<div class="empty-state">目前尚無任何明細紀錄</div>';
+    return;
+  }
+
+  staffLogList.innerHTML = goldSystem.logs.filter(l => l.type !== "安全稽核").map(l => {
+    var colorStyle = l.type === "支出" ? "color:var(--danger);" : (l.type === "收入" ? "color:var(--success);" : "color:var(--primary);");
+    var details = l.type === "收入" ? `實收現金:$${l.cash}元` : `${l.mainCat}·${l.subCat}`;
+    var specLabel = l.spec === "10" ? "1錢" : l.spec + "分";
+    if (l.type === "庫存確認" && l.member) {
+      details = `[${l.mainCat}] 盤點異常備註: <span style="color:var(--danger); font-weight:bold;">${l.member}</span>`;
+    }
+    return `
+      <div class="log-item">
+        <span style="color:#64748b; font-size:0.75rem;">[${l.date} ${l.time}]</span> 
+        <strong style="${colorStyle}">[${l.type}]</strong> ${details} <br>
+        規格:${l.spec==="－"?"－":specLabel} | 變動:<strong>${l.qty}</strong> 顆 | 經手:${l.staff}
+      </div>
+    `;
+  }).join('');
+}
+
+function submitTransaction() {
+  var type = document.getElementById('t-type').value;
+  var spec = document.getElementById('t-spec').value;
+  var qty = parseInt(document.getElementById('t-qty').value) || 0;
+  var staff = document.getElementById('t-staff').value.trim();
+  var member = document.getElementById('t-member').value.trim();
+  
+  if (qty <= 0 || !staff || !member) { alert('❌ 填報失敗：請完整輸入欄位與正確顆數！'); return; }
+
+  var specNum = parseFloat(spec); 
+  var totalPointsDiff = specNum * qty; 
+
+  if (type === 'OUT') {
+    if (goldSystem.stock[spec].counter < qty) {
+      alert(`❌ 櫃檯庫存不足！目前僅剩 ${goldSystem.stock[spec].counter} 顆。`);
+      return;
+    }
+    var mainCat = document.getElementById('t-main-cat').value;
+    var subCat = document.getElementById('t-sub-cat').value;
+    
+    goldSystem.stock[spec].counter -= qty;
+    goldSystem.logs.unshift({
+      date: getTodayStr(), time: getTimeStr(), type: "支出", mainCat: mainCat, subCat: subCat,
+      spec: spec, qty: qty, totalPoints: totalPointsDiff, staff: staff, member: member, cash: 0
+    });
+  } else {
+    var cash = parseInt(document.getElementById('t-cash').value) || 0;
+    if (cash <= 0) { alert('❌ 請填寫收入的實收金額！'); return; }
+    
+    goldSystem.stock[spec].counter += qty;
+    goldSystem.logs.unshift({
+      date: getTodayStr(), time: getTimeStr(), type: "收入", mainCat: "客人兌換回", subCat: "櫃檯回收",
+      spec: spec, qty: qty, totalPoints: totalPointsDiff, staff: staff, member: member, cash: cash
+    });
+  }
+
+  saveToDevice(); renderStaffBoard();
+  document.getElementById('t-qty').value = ''; document.getElementById('t-member').value = '';
+  alert('✓ 交易成功登記！');
+}
+
+// 🌟【優化功能：庫存確認加上備註欄位】
+function submitShiftEnd() {
+  var staffSingle = document.getElementById('end-staff-single').value.trim();
+  var shift = document.getElementById('end-shift').value;
+  var note = document.getElementById('end-note').value.trim(); // 抓取備註
+  if (!staffSingle) { alert('❌ 請輸入確認人員姓名！'); return; }
+
+  goldSystem.logs.unshift({
+    date: getTodayStr(), 
+    time: getTimeStr(), 
+    type: "庫存確認", 
+    mainCat: shift, 
+    subCat: "盲測盤點",
+    spec: "－", 
+    qty: 0, 
+    totalPoints: 0, 
+    staff: staffSingle, 
+    member: note || "完全吻合無短缺", // 將備註內建存入 member 欄位
+    cash: 0
+  });
+  
+  saveToDevice(); renderStaffBoard();
+  document.getElementById('end-staff-single').value = '';
+  document.getElementById('end-note').value = '';
+  alert(`✓ [${shift}] 櫃檯庫存確認成功！`);
+}
+
+function unlockBoss() {
+  var pass = document.getElementById('boss-pass').value;
+  if (pass === '1220') { 
+    document.getElementById('boss-auth-card').style.display = 'none';
+    document.getElementById('boss-content').style.display = 'flex';
+    
+    goldSystem.logs.unshift({
+      date: getTodayStr(), time: getTimeStr(), type: "安全稽核", mainCat: "🔓【闆娘解鎖後台】", subCat: "安全驗證成功",
+      spec: "－", qty: 0, totalPoints: 0, staff: "管理者闆娘", member: "本機解鎖", cash: 0
+    });
+    
+    saveToDevice(); renderBossBoard(); updateBossPricePlaceholder();
+  } else { alert('❌ 密碼錯誤！'); }
+}
+
+function checkBossState() {
+  document.getElementById('boss-auth-card').style.display = 'flex';
+  document.getElementById('boss-content').style.display = 'none';
+  document.getElementById('boss-pass').value = '';
+}
+
+function renderBossBoard() {
+  var board = document.getElementById('boss-stock-board');
+  board.innerHTML = '';
+  var order = ["1", "0.5", "3", "5", "10"];
+  order.forEach(spec => {
+    var info = goldSystem.stock[spec];
+    var total = info.boss + info.counter;
+    var label = spec === "10" ? "1 錢 (10分)" : spec + " 分";
+    
+    var div = document.createElement('div');
+    div.style.cssText = "background:white; padding:8px 10px; border-radius:8px; border:1px solid #e2e8f0; font-size:0.85rem; display:flex; justify-content:space-between; align-items:center;";
+    div.innerHTML = `
+      <div>
+        <strong>✨ 規格：${label}</strong><br>
+        <span style="color:#64748b;">闆娘:${info.boss} 顆 | 櫃檯:${info.counter} 顆</span>
+      </div>
+      <div style="text-align:right;">
+        <span style="color:var(--warning); font-weight:bold;">總量: ${total} 顆</span><br>
+        <small style="color:var(--success)">單顆成本進價: $${goldSystem.prices[spec]}元</small>
+      </div>
+    `;
+    board.appendChild(div);
+  });
+
+  var logList = document.getElementById('boss-log-list');
+  logList.innerHTML = goldSystem.logs.map(l => {
+    var specLabel = l.spec === "10" ? "1錢(10分)" : l.spec + "分";
+    if (l.type === "安全稽核") {
+      return `<div class="log-item" style="color:var(--danger); background:#fef2f2; font-weight:bold; padding:4px 6px; border-radius:4px;">🚨 ${l.date} ${l.time} | ${l.mainCat}</div>`;
+    }
+    return `<div class="log-item">🕒 ${l.date} ${l.time} | <strong>[${l.type}]</strong> ${l.mainCat}-${l.subCat} | 變動:${l.qty}顆 | 備註/會員:${l.member} | 經手:${l.staff}</div>`;
+  }).join('');
+}
+
+function adjustStockByBoss() {
+  var spec = document.getElementById('b-spec').value;
+  var price = parseInt(document.getElementById('b-price').value) || 0;
+  var bQty = parseInt(document.getElementById('b-boss-qty').value) || 0;
+  var cQty = parseInt(document.getElementById('b-counter-qty').value) || 0;
+
+  if (price > 0) { goldSystem.prices[spec] = price; }
+  goldSystem.stock[spec].boss += bQty;
+  goldSystem.stock[spec].counter += cQty;
+
+  goldSystem.logs.unshift({
+    date: getTodayStr(), time: getTimeStr(), type: "闆娘調整", mainCat: "庫存校正", subCat: spec+"規格",
+    spec: spec, qty: bQty + cQty, totalPoints: parseFloat(spec)*(bQty + cQty), staff: "闆娘", member: "後台人工校正庫存", cash: 0
+  });
+
+  saveToDevice(); renderBossBoard(); updateBossPricePlaceholder();
+  document.getElementById('b-boss-qty').value = ''; document.getElementById('b-counter-qty').value = ''; document.getElementById('b-price').value = '';
+  alert('✓ 該規格獨立進價與庫存校正完畢！');
+}
+
+// 🌟【核心功能升級：CSV包含每次日期時間 ＋ 短缺紅色網頁標記代碼支援】
+function exportGoldCSV() {
+  if (goldSystem.logs.length === 0) { alert('目前無任何歷史資料。'); return; }
+  
+  var summary = {
+    "彈珠": { totalPoints: 0, totalQty: 0 },
+    "娃娃機": { totalPoints: 0, totalQty: 0 },
+    "陀螺": { totalPoints: 0, totalQty: 0 },
+    "玩具店": { totalPoints: 0, totalQty: 0 },
+    "客戶換回": { totalPoints: 0, totalQty: 0 },
+    "客人兌換回": { totalPoints: 0, totalQty: 0 }
+  };
+
+  var subSummary = {};
+  Object.keys(SUB_CATS).forEach(m => {
+    subSummary[m] = {};
+    SUB_CATS[m].forEach(s => { subSummary[m][s] = 0; });
+  });
+  subSummary["客人兌換回"] = { "櫃檯回收": 0 };
+
+  var costSummary = { "彈珠": 0, "娃娃機": 0, "陀螺": 0, "玩具店": 0, "客戶換回": 0, "客人兌換回": 0 };
+
+  goldSystem.logs.forEach(l => {
+    if (l.type === "班別結帳" || l.type === "庫存確認" || l.type === "安全稽核" || l.type === "闆娘調整") return;
+    var mCat = l.mainCat; var sCat = l.subCat;
+    
+    var singleItemCost = goldSystem.prices[l.spec] || 850;
+    var currentCost = l.qty * singleItemCost;
+
+    if (summary[mCat]) {
+      summary[mCat].totalPoints += l.totalPoints;
+      summary[mCat].totalQty += l.qty;
+      if (subSummary[mCat] && subSummary[mCat][sCat] !== undefined) {
+        subSummary[mCat][sCat] += l.totalPoints;
+      }
+      costSummary[mCat] += currentCost;
+    }
+  });
+
+  // HTML + CSS 包裹內嵌式 CSV，讓 Excel 開啟時能夠真正支援紅色字體顯示短缺！
+  var htmlData = "\uFEFF"; 
+  htmlData += "<html><head><meta charset='utf-8'><style>table{border-collapse:collapse;} td{border:1px solid #cbd5e1; padding:6px; font-size:14px;} .danger-red{color:#dc2626; font-weight:bold; background-color:#fef2f2;}</style></head><body>";
+  htmlData += "<table>";
+  htmlData += "<tr><td colspan='7' style='font-size:18px; font-weight:bold; color:#854d0e;'>🪐 星球基地 - 金豆資產移交月結財務總報表 (精密核對版)</td></tr>";
+  htmlData += `<tr><td colspan='7'>產出總對帳時間: ${getTodayStr()} ${getTimeStr()}</td></tr><tr><td></td></tr>`;
+
+  htmlData += "<tr><td colspan='7' style='font-weight:bold; background-color:#fffdf5;'>一、【五大營運範疇金豆消耗與黃金成本總計】</td></tr>";
+  htmlData += "<tr style='background-color:#f1f5f9;'><td>範疇項目大類</td><td>總消耗顆數 (顆)</td><td>消耗總折合重量 (分)</td><td>折算總錢數 (錢)</td><td colspan='3'>該項目獨立金豆總進價成本 (元)</td></tr>";
+  
+  var categories = ["彈珠", "娃娃機", "陀螺", "玩具店", "客戶換回"];
+  categories.forEach(cat => {
+    var pts = summary[cat].totalPoints;
+    var money = (pts / 10).toFixed(2); 
+    htmlData += `<tr><td>${cat}區</td><td>${summary[cat].totalQty} 顆</td><td>${pts.toFixed(1)} 分</td><td>${money} 錢</td><td colspan='3'>$${costSummary[cat]} 元</td></tr>`;
+  });
+  htmlData += `<tr><td>客人兌換回回收</td><td>${summary["客人兌換回"].totalQty} 顆</td><td>${summary["客人兌換回"].totalPoints.toFixed(1)} 分</td><td>${(summary["客人兌換回"].totalPoints/10).toFixed(2)} 錢</td><td colspan='3'>[回收不計進貨成本]</td></tr><tr><td></td></tr>`;
+
+  htmlData += "<tr><td colspan='7' style='font-weight:bold; background-color:#fffdf5;'>二、【各核心精細營運細項明細 (重量統計)】</td></tr>";
+  htmlData += "<tr style='background-color:#f1f5f9;'><td>大類項目</td><td>精細子項目名稱</td><td>消耗總折合重量 (分)</td><td colspan='4'>折算總錢數 (錢)</td></tr>";
+  Object.keys(subSummary).forEach(m => {
+    Object.keys(subSummary[m]).forEach(s => {
+      var pts = subSummary[m][s];
+      htmlData += `<tr><td>${m}</td><td>${s}</td><td>${pts.toFixed(1)} 分</td><td colspan='4'>${(pts/10).toFixed(2)} 錢</td></tr>`;
+    });
+  });
+  htmlData += "<tr><td></td></tr>";
+
+  // 🚀 核心升級：精準獨立列出「日期」與「時間」，且遇到異常短缺的備註，自動用紅色顯示！
+  htmlData += "<tr><td colspan='7' style='font-weight:bold; background-color:#fffdf5;'>三、【全期金豆異動與庫存確認歷史流水帳明細】</td></tr>";
+  htmlData += "<tr style='background-color:#e2e8f0; font-weight:bold;'><td>確認日期</td><td>精確時間</td><td>異動類別</td><td>大項類別/盤點班別</td><td>子項目/狀態說明</td><td>規格/變動顆數</td><td>對應會員/🚨短缺異常原因備註</td></tr>";
+  
+  goldSystem.logs.forEach(l => {
+    var specText = l.spec === "－" ? "－" : (l.spec === "10" ? "1錢" : l.spec + "分");
+    var specQtyInfo = l.type === "庫存確認" || l.type === "安全稽核" ? "－" : `${specText} (${l.qty}顆)`;
+    
+    // 判斷是否為短缺異常或有填寫非預設的備註
+    var isShortage = false;
+    if (l.type === "庫存確認" && l.member !== "完全吻合無短缺") { isShortage = true; }
+    if (l.member && (l.member.includes("短缺") || l.member.includes("少") || l.member.includes("缺") || l.member.includes("不對"))) { isShortage = true; }
+    
+    // 如果是短缺異常，該格備註欄套用紅色 danger-red 樣式
+    var noteTd = isShortage ? `<td class='danger-red'>⚠️ 異常點記：${l.member}</td>` : `<td>${l.member || "－"}</td>`;
+    
+    htmlData += `<tr>
+      <td>${l.date}</td>
+      <td>${l.time}</td>
+      <td>${l.type}</td>
+      <td>${l.mainCat}</td>
+      <td>${l.subCat}</td>
+      <td>${specQtyInfo}</td>
+      ${noteTd}
+    </tr>`;
+  });
+
+  htmlData += "</table></body></html>";
+
+  // 匯出成 Excel 與 Numbers 都能完美支援顏色與獨立時間的 .xls 檔案 (本質為網頁試算表架構)
+  var blob = new Blob([htmlData], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+  var link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.setAttribute("download", `星球基地_金豆資產對帳月結單_${getTodayStr()}.xls`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function getTodayStr() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function getTimeStr() { var d = new Date(); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); }
+
+updateSubCategory(); renderStaffBoard();
+</script>
+</body>
+</html>
